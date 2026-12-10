@@ -32,7 +32,7 @@ No tenant or auth logic lives here. The worst failures are a request body the ku
 ## Verify
 Precondition: `uv sync --group dev`.
 - `uv run pytest` unit and API-boundary tests (integration tests are skipped without `--k8s`)
-- `uv pip install "kubernetes~=37.0" && uv run --no-sync pytest tests/test_api_boundary.py` to check the other client major
+- `uv pip install "kubernetes~=36.0" && uv run --no-sync pytest tests/test_api_boundary.py` to check the other CI matrix major (the lock pins 37)
 - `uv run ruff check . && uv run ruff format --check .`
 - `uv run pytest --k8s tests/integration` only with a disposable cluster in the current kubeconfig
 
