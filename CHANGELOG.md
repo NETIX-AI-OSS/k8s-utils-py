@@ -10,6 +10,16 @@ This project uses two-component release tags (`v1.0`) and three-component packag
 
 ## Unreleased
 
+## 1.3.0: 2026-12-10 (tag `v1.3`)
+
+Maintenance release. The library code and its runtime dependency range are unchanged from 1.2.0.
+
+### Changed
+
+- Development dependencies refreshed in `uv.lock`, and Dependabot configured for uv and GitHub Actions.
+- CI actions updated (`actions/checkout`, `actions/setup-python`, `astral-sh/setup-uv`).
+- Added `REVIEWER.md`, the review guide for NETIX Code Reviewer.
+
 ## 1.2.0: 2026-10-14 (tag `v1.2`)
 
 ### Fixed
