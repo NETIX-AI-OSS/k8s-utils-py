@@ -8,7 +8,7 @@ from kubernetes.client import ApiException
 from k8s_utils import ConfigMap, Deployment, Ingress, Pod, Service
 
 
-def _stub_http(monkeypatch, status=200):
+def _stub_http(monkeypatch, status=200, get_reply=None):
     sent = []
 
     def fake_request(_pool, method, url, *_args, **kwargs):
@@ -16,7 +16,7 @@ def _stub_http(monkeypatch, status=200):
         sent.append((method, urllib3.util.parse_url(url).path, body))
         reply = body if method in ("POST", "PUT", "PATCH") else {}
         if method == "GET":
-            reply = {"items": []}
+            reply = get_reply if get_reply is not None else {"items": []}
         if status >= 400:
             reply = {"kind": "Status", "code": status}
         return urllib3.HTTPResponse(
@@ -177,6 +177,26 @@ def test_api_errors_keep_their_status_for_callers_fallbacks(monkeypatch, status)
     assert exc_info.value.status == status
 
 
-def test_deleting_a_missing_resource_is_a_no_op(monkeypatch):
+@pytest.mark.parametrize(
+    ("cls", "args"),
+    [
+        (ConfigMap, ("cm", "ns")),
+        (Deployment, ("w", "ns")),
+        (Service, ("svc", "ns")),
+        (Ingress, ("ing", "ns", "ex.com")),
+        (Pod, ("p", "ns")),
+    ],
+    ids=["configmap", "deployment", "service", "ingress", "pod"],
+)
+def test_deleting_a_missing_resource_is_a_no_op(monkeypatch, cls, args):
     _stub_http(monkeypatch, 404)
-    _real_api(ConfigMap, "cm", "ns").delete()
+    _real_api(cls, *args).delete()
+
+
+def test_pod_get_pods_deserializes_items_and_handles_http_errors(monkeypatch):
+    _stub_http(monkeypatch, get_reply={"items": [{"metadata": {"name": "web-1"}}]})
+    pods = _real_api(Pod, "p", "ns").get_pods()
+    assert [p.metadata.name for p in pods] == ["web-1"]
+
+    _stub_http(monkeypatch, 500)
+    assert _real_api(Pod, "p", "ns").get_pods() is None
