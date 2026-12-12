@@ -4,6 +4,8 @@ from pathlib import Path
 import kubernetes
 import pytest
 
+import k8s_utils
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -20,21 +22,11 @@ def test_required_oss_files_exist():
 
 
 def test_public_package_exports():
-    from k8s_utils import (
-        ConfigMap,
-        Deployment,
-        Ingress,
-        Pod,
-        Service,
-        __version__,
-    )
-
-    assert ConfigMap.__name__ == "ConfigMap"
-    assert Deployment.__name__ == "Deployment"
-    assert Ingress.__name__ == "Ingress"
-    assert Pod.__name__ == "Pod"
-    assert Service.__name__ == "Service"
-    assert __version__ == "1.3.0"
+    expected = ["ConfigMap", "Deployment", "Ingress", "Pod", "Service"]
+    assert k8s_utils.__all__ == expected
+    for symbol in expected:
+        assert getattr(k8s_utils, symbol).__name__ == symbol
+    assert k8s_utils.__version__ == "1.3.0"
 
 
 def test_installed_kubernetes_matches_ci_matrix():

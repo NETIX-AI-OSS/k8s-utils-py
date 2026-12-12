@@ -1,149 +1,135 @@
-import base64
+import logging
 
 import pytest
 from kubernetes.client import ApiException
 
-from tests.conftest import make_api_exception
-
-
-class TestConfigMapInit:
-    def test_init_data_is_empty_dict(self, configmap):
-        assert configmap.data == {}
+from k8s_utils import ConfigMap
+from tests.conftest import make_api_exception, make_resource
 
 
 class TestConfigMapLocalState:
-    def test_upsert_key_adds_to_data(self, configmap):
-        configmap.upsert_key("key1", "value1")
-        assert configmap.data == {"key1": "value1"}
+    def test_upsert_overwrite_delete_and_instance_isolation(self, configmap):
+        other = make_resource(ConfigMap, name="other-cm", namespace="test-ns")
+        assert configmap.data == {}
 
-    def test_upsert_key_overwrites_existing(self, configmap):
         configmap.upsert_key("key1", "old")
         configmap.upsert_key("key1", "new")
-        assert configmap.data["key1"] == "new"
+        assert configmap.data == {"key1": "new"}
+        assert other.data == {}
 
-    def test_upsert_key_binary_base64_encodes(self, configmap):
-        raw = b"hello world"
+        configmap.delete_key("key1")
+        assert configmap.data == {}
+
+        with pytest.raises(KeyError):
+            configmap.delete_key("key1")
+
+    @pytest.mark.parametrize(
+        ("raw", "expected"),
+        [
+            (b"hello world", "aGVsbG8gd29ybGQ="),
+            (b"\x00\x01\x02", "AAEC"),
+            (b"", ""),
+        ],
+    )
+    def test_upsert_key_binary_encodes_to_base64_str(self, configmap, raw, expected):
         configmap.upsert_key_binary("binkey", raw)
-        expected = base64.b64encode(raw).decode("utf-8")
+        assert type(configmap.data["binkey"]) is str
         assert configmap.data["binkey"] == expected
 
-    def test_upsert_key_binary_stores_as_str_not_bytes(self, configmap):
-        configmap.upsert_key_binary("binkey", b"\x00\x01\x02")
-        assert isinstance(configmap.data["binkey"], str)
 
-    def test_upsert_key_binary_empty_bytes(self, configmap):
-        configmap.upsert_key_binary("empty", b"")
-        expected = base64.b64encode(b"").decode("utf-8")
-        assert configmap.data["empty"] == expected
-
-    def test_delete_key_removes_entry(self, configmap):
-        configmap.upsert_key("key1", "value1")
-        configmap.delete_key("key1")
-        assert "key1" not in configmap.data
-
-    def test_delete_key_raises_key_error_for_missing_key(self, configmap):
-        with pytest.raises(KeyError):
-            configmap.delete_key("nonexistent")
-
-
-class TestConfigMapCreate:
-    def test_create_calls_create_namespaced_config_map(self, configmap, mock_core_api):
-        configmap.create(filename="app.conf", content="data=1")
-        mock_core_api.create_namespaced_config_map.assert_called_once()
-
-    def test_create_body_structure(self, configmap, mock_core_api):
-        configmap.create(filename="app.conf", content="data=1")
-        call_kwargs = mock_core_api.create_namespaced_config_map.call_args.kwargs
-        body = call_kwargs["body"]
-        assert body["apiVersion"] == "v1"
-        assert body["kind"] == "ConfigMap"
-        assert body["metadata"] == {"name": "test-cm", "namespace": "test-ns"}
-        assert "namespace" not in body
-        assert body["data"] == {"app.conf": "data=1"}
-
-    def test_create_keeps_old_inline_behavior_by_default(
-        self, configmap, mock_core_api
+@pytest.mark.parametrize(
+    ("method_name", "api_method_name", "passes_name"),
+    [
+        ("create", "create_namespaced_config_map", False),
+        ("update", "patch_namespaced_config_map", True),
+    ],
+)
+class TestConfigMapWriteOps:
+    def test_inline_args_build_body_return_response_and_preserve_local_data(
+        self, configmap, mock_core_api, method_name, api_method_name, passes_name
     ):
+        api_fn = getattr(mock_core_api, api_method_name)
         configmap.upsert_key("local-key", "local-val")
-        configmap.create(filename="app.conf", content="inline-content")
-        call_kwargs = mock_core_api.create_namespaced_config_map.call_args.kwargs
-        body = call_kwargs["body"]
-        assert body["data"] == {"app.conf": "inline-content"}
+
+        result = getattr(configmap, method_name)(filename="app.conf", content="data=1")
+
+        assert result is api_fn.return_value
+        expected_kwargs = {
+            "namespace": "test-ns",
+            "body": {
+                "apiVersion": "v1",
+                "kind": "ConfigMap",
+                "metadata": {"name": "test-cm", "namespace": "test-ns"},
+                "data": {"app.conf": "data=1"},
+            },
+        }
+        if passes_name:
+            expected_kwargs["name"] = "test-cm"
+        api_fn.assert_called_once_with(**expected_kwargs)
         assert configmap.data == {"local-key": "local-val"}
 
-    def test_create_uses_accumulated_data_without_inline_args(
-        self, configmap, mock_core_api
+    def test_inline_allows_empty_string_content(
+        self, configmap, mock_core_api, method_name, api_method_name, passes_name
     ):
+        api_fn = getattr(mock_core_api, api_method_name)
+        getattr(configmap, method_name)(filename="empty.conf", content="")
+        body = api_fn.call_args.kwargs["body"]
+        assert body["data"] == {"empty.conf": ""}
+
+    def test_without_inline_args_uses_copy_of_accumulated_data(
+        self, configmap, mock_core_api, method_name, api_method_name, passes_name
+    ):
+        api_fn = getattr(mock_core_api, api_method_name)
         configmap.upsert_key("app.conf", "data=1")
-        configmap.upsert_key("extra.conf", "data=2")
-        configmap.create()
-        body = mock_core_api.create_namespaced_config_map.call_args.kwargs["body"]
-        assert body["data"] == {"app.conf": "data=1", "extra.conf": "data=2"}
+        configmap.upsert_key_binary("blob", b"\x00\x01")
 
-    def test_create_rejects_partial_inline_content(self, configmap):
-        with pytest.raises(ValueError):
-            configmap.create(filename="app.conf")
+        getattr(configmap, method_name)()
+        configmap.upsert_key("later", "mutated")
 
-    def test_create_propagates_api_exception(self, configmap, mock_core_api):
-        mock_core_api.create_namespaced_config_map.side_effect = make_api_exception(409)
-        with pytest.raises(ApiException):
-            configmap.create(filename="app.conf", content="data=1")
+        body = api_fn.call_args.kwargs["body"]
+        assert body["data"] == {"app.conf": "data=1", "blob": "AAE="}
 
-
-class TestConfigMapUpdate:
-    def test_update_calls_patch_namespaced_config_map(self, configmap, mock_core_api):
-        configmap.update(filename="app.conf", content="data=2")
-        mock_core_api.patch_namespaced_config_map.assert_called_once()
-
-    def test_update_body_structure(self, configmap, mock_core_api):
-        configmap.update(filename="app.conf", content="data=2")
-        call_kwargs = mock_core_api.patch_namespaced_config_map.call_args.kwargs
-        assert call_kwargs["name"] == "test-cm"
-        assert call_kwargs["namespace"] == "test-ns"
-        body = call_kwargs["body"]
-        assert body["apiVersion"] == "v1"
-        assert body["kind"] == "ConfigMap"
-        assert body["data"] == {"app.conf": "data=2"}
-
-    def test_update_keeps_old_inline_behavior_by_default(
-        self, configmap, mock_core_api
+    @pytest.mark.parametrize(
+        "kwargs",
+        [{"filename": "app.conf"}, {"content": "data=1"}],
+    )
+    def test_rejects_partial_inline_args_without_calling_api(
+        self,
+        configmap,
+        mock_core_api,
+        method_name,
+        api_method_name,
+        passes_name,
+        kwargs,
     ):
-        configmap.upsert_key("local-key", "local-val")
-        configmap.update(filename="file.txt", content="inline")
-        call_kwargs = mock_core_api.patch_namespaced_config_map.call_args.kwargs
-        body = call_kwargs["body"]
-        assert body["data"] == {"file.txt": "inline"}
-        assert configmap.data == {"local-key": "local-val"}
+        api_fn = getattr(mock_core_api, api_method_name)
+        with pytest.raises(ValueError, match="filename and content"):
+            getattr(configmap, method_name)(**kwargs)
+        api_fn.assert_not_called()
 
-    def test_update_uses_accumulated_data_without_inline_args(
-        self, configmap, mock_core_api
+    def test_propagates_api_exception(
+        self, configmap, mock_core_api, method_name, api_method_name, passes_name
     ):
-        configmap.upsert_key("app.conf", "data=2")
-        configmap.update()
-        body = mock_core_api.patch_namespaced_config_map.call_args.kwargs["body"]
-        assert body["data"] == {"app.conf": "data=2"}
-
-    def test_update_rejects_partial_inline_content(self, configmap):
-        with pytest.raises(ValueError):
-            configmap.update(content="data=2")
-
-    def test_update_propagates_api_exception(self, configmap, mock_core_api):
-        mock_core_api.patch_namespaced_config_map.side_effect = make_api_exception(500)
-        with pytest.raises(ApiException):
-            configmap.update(filename="app.conf", content="data=2")
+        api_fn = getattr(mock_core_api, api_method_name)
+        api_fn.side_effect = make_api_exception(409)
+        with pytest.raises(ApiException) as exc_info:
+            getattr(configmap, method_name)(filename="app.conf", content="data=1")
+        assert exc_info.value.status == 409
 
 
 class TestConfigMapDelete:
-    def test_delete_calls_api(self, configmap, mock_core_api):
+    def test_delete_calls_api_with_name_and_namespace(self, configmap, mock_core_api):
         configmap.delete()
-        mock_core_api.delete_namespaced_config_map.assert_called_once()
-        call_kwargs = mock_core_api.delete_namespaced_config_map.call_args.kwargs
-        assert call_kwargs["name"] == "test-cm"
-        assert call_kwargs["namespace"] == "test-ns"
+        mock_core_api.delete_namespaced_config_map.assert_called_once_with(
+            name="test-cm", namespace="test-ns"
+        )
 
-    def test_delete_404_does_not_raise(self, configmap, mock_core_api):
+    def test_delete_404_is_ignored_and_logged(self, configmap, mock_core_api, caplog):
         mock_core_api.delete_namespaced_config_map.side_effect = make_api_exception(404)
-        configmap.delete()  # should not raise
+        with caplog.at_level(logging.WARNING):
+            configmap.delete()
+        assert "test-cm" in caplog.text
+        assert "not found" in caplog.text.lower()
 
     @pytest.mark.parametrize("status_code", [400, 403, 500, 503])
     def test_delete_non_404_raises(self, configmap, mock_core_api, status_code):
