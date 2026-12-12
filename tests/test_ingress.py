@@ -1,122 +1,128 @@
-from unittest.mock import MagicMock, patch
+import logging
+from unittest.mock import MagicMock
 
 import pytest
-from kubernetes.client import ApiException
+from kubernetes.client import ApiClient, ApiException
 
-from tests.conftest import make_api_exception
+from k8s_utils import Ingress
+from tests.conftest import make_api_exception, make_resource
+
+EXPECTED_DEFAULT_ANNOTATIONS = {
+    "kubernetes.io/ingress.class": "nginx",
+    "nginx.ingress.kubernetes.io/add-headers": "X-Frame-Options: SAMEORIGIN",
+    "nginx.ingress.kubernetes.io/use-gzip": "true",
+    "nginx.ingress.kubernetes.io/enable-brotli": "true",
+    "nginx.ingress.kubernetes.io/enable-modsecurity": "true",
+    "nginx.ingress.kubernetes.io/enable-owasp-modsecurity-crs": "true",
+    "nginx.ingress.kubernetes.io/modsecurity-transaction-id": "$request_id",
+    "nginx.ingress.kubernetes.io/limit-connection": "60",
+    "nginx.ingress.kubernetes.io/limit-rpm": "600",
+    "nginx.ingress.kubernetes.io/ssl-redirect": "true",
+    "cert-manager.io/cluster-issuer": "letsencrypt-prod",
+    "nginx.ingress.kubernetes.io/proxy-body-size": "0",
+    "nginx.ingress.kubernetes.io/proxy-read-timeout": "600",
+    "nginx.ingress.kubernetes.io/proxy-send-timeout": "600",
+    "kubernetes.io/tls-acme": "true",
+}
 
 
-class TestIngressInit:
-    def test_init_sets_domain_name(self, ingress):
-        assert ingress.domain_name == "example.com"
+class TestIngressCreate:
+    def test_create_manifest_wire_format_and_namespace(
+        self, ingress, mock_networking_api
+    ):
+        ingress.create(port=8080, service_name="my-svc", username="alice")
 
-    def test_init_annotations_contains_nginx_ingress_class(self, ingress):
-        assert ingress.annotations["kubernetes.io/ingress.class"] == "nginx"
-
-    def test_init_annotations_contains_cert_manager_issuer(self, ingress):
-        assert (
-            ingress.annotations["cert-manager.io/cluster-issuer"] == "letsencrypt-prod"
-        )
-
-
-class TestIngressCreateBody:
-    def test_create_host_format(self, ingress, mock_networking_api):
-        ingress.create(port=80, service_name="test-svc", username="alice")
+        mock_networking_api.create_namespaced_ingress.assert_called_once()
         call_kwargs = mock_networking_api.create_namespaced_ingress.call_args.kwargs
-        body = call_kwargs["body"]
-        rule = body.spec.rules[0]
-        assert rule.host == "alice.cdr.example.com"
+        assert call_kwargs["namespace"] == "test-ns"
+        assert ApiClient().sanitize_for_serialization(call_kwargs["body"]) == {
+            "apiVersion": "networking.k8s.io/v1",
+            "kind": "Ingress",
+            "metadata": {
+                "name": "test-app-ingress",
+                "annotations": EXPECTED_DEFAULT_ANNOTATIONS,
+            },
+            "spec": {
+                "tls": [
+                    {
+                        "hosts": ["alice.cdr.example.com"],
+                        "secretName": "alice-code-tls",
+                    }
+                ],
+                "rules": [
+                    {
+                        "host": "alice.cdr.example.com",
+                        "http": {
+                            "paths": [
+                                {
+                                    "path": "/",
+                                    "pathType": "Prefix",
+                                    "backend": {
+                                        "service": {
+                                            "name": "my-svc",
+                                            "port": {"number": 8080},
+                                        }
+                                    },
+                                }
+                            ]
+                        },
+                    }
+                ],
+            },
+        }
 
-    def test_create_tls_hosts_and_secret_name(self, ingress, mock_networking_api):
-        ingress.create(port=80, service_name="test-svc", username="alice")
-        call_kwargs = mock_networking_api.create_namespaced_ingress.call_args.kwargs
-        body = call_kwargs["body"]
-        tls = body.spec.tls[0]
-        assert tls.hosts == ["alice.cdr.example.com"]
-        assert tls.secret_name == "alice-code-tls"
+    @pytest.mark.parametrize(
+        ("username", "domain", "expected_host", "expected_secret"),
+        [
+            ("alice", "example.com", "alice.cdr.example.com", "alice-code-tls"),
+            ("bob", "mysite.io", "bob.cdr.mysite.io", "bob-code-tls"),
+            ("charlie", "dev.internal", "charlie.cdr.dev.internal", "charlie-code-tls"),
+        ],
+    )
+    def test_host_and_tls_formula(
+        self, username, domain, expected_host, expected_secret
+    ):
+        mock_net = MagicMock()
+        ing = make_resource(Ingress, "app", "ns", domain, networking_api=mock_net)
+        ing.create(port=80, service_name="svc", username=username)
+        body = mock_net.create_namespaced_ingress.call_args.kwargs["body"]
+        assert body.spec.rules[0].host == expected_host
+        assert body.spec.tls[0].hosts == [expected_host]
+        assert body.spec.tls[0].secret_name == expected_secret
 
-    def test_create_ingress_name_has_suffix(self, ingress, mock_networking_api):
-        ingress.create(port=80, service_name="test-svc", username="alice")
-        call_kwargs = mock_networking_api.create_namespaced_ingress.call_args.kwargs
-        body = call_kwargs["body"]
-        assert body.metadata.name == "test-app-ingress"
-
-    def test_create_backend_port_and_service_name(self, ingress, mock_networking_api):
-        ingress.create(port=8080, service_name="my-svc", username="bob")
-        call_kwargs = mock_networking_api.create_namespaced_ingress.call_args.kwargs
-        body = call_kwargs["body"]
-        backend = body.spec.rules[0].http.paths[0].backend
-        assert backend.service.port.number == 8080
-        assert backend.service.name == "my-svc"
-
-    def test_create_path_type_is_prefix_slash(self, ingress, mock_networking_api):
-        ingress.create(port=80, service_name="test-svc", username="alice")
-        call_kwargs = mock_networking_api.create_namespaced_ingress.call_args.kwargs
-        body = call_kwargs["body"]
-        path_obj = body.spec.rules[0].http.paths[0]
-        assert path_obj.path == "/"
-        assert path_obj.path_type == "Prefix"
-
-    def test_create_api_version_is_networking_v1(self, ingress, mock_networking_api):
-        ingress.create(port=80, service_name="test-svc", username="alice")
-        call_kwargs = mock_networking_api.create_namespaced_ingress.call_args.kwargs
-        body = call_kwargs["body"]
-        assert body.api_version == "networking.k8s.io/v1"
+    def test_custom_annotations_do_not_leak_between_instances(self, ingress):
+        other = make_resource(Ingress, "other-app", "test-ns", "example.com")
+        ingress.annotations["custom/key"] = "v1"
+        assert "custom/key" not in other.annotations
 
     def test_create_propagates_api_exception(self, ingress, mock_networking_api):
         mock_networking_api.create_namespaced_ingress.side_effect = make_api_exception(
             409
         )
-        with pytest.raises(ApiException):
+        with pytest.raises(ApiException) as exc_info:
             ingress.create(port=80, service_name="test-svc", username="alice")
-
-    @pytest.mark.parametrize(
-        "username,domain,expected_host",
-        [
-            ("alice", "example.com", "alice.cdr.example.com"),
-            ("bob", "mysite.io", "bob.cdr.mysite.io"),
-            ("charlie", "dev.internal", "charlie.cdr.dev.internal"),
-        ],
-    )
-    def test_create_host_formula_parametrized(self, username, domain, expected_host):
-        from k8s_utils.ingress import Ingress
-
-        mock_net = MagicMock()
-        with (
-            patch("k8s_utils.base.config.load_kube_config"),
-            patch("k8s_utils.base.client.AppsV1Api"),
-            patch("k8s_utils.base.client.CoreV1Api"),
-            patch(
-                "k8s_utils.base.client.NetworkingV1Api",
-                return_value=mock_net,
-            ),
-        ):
-            ing = Ingress(
-                app_name="app",
-                namespace="ns",
-                domain_name=domain,
-                sa_enabled=False,
-            )
-        ing.create(port=80, service_name="svc", username=username)
-        body = mock_net.create_namespaced_ingress.call_args.kwargs["body"]
-        assert body.spec.rules[0].host == expected_host
+        assert exc_info.value.status == 409
 
 
 class TestIngressDelete:
-    def test_delete_uses_ingress_name_suffix(self, ingress, mock_networking_api):
+    def test_delete_uses_ingress_name_suffix_and_namespace(
+        self, ingress, mock_networking_api
+    ):
         ingress.delete()
-        call_kwargs = mock_networking_api.delete_namespaced_ingress.call_args.kwargs
-        assert call_kwargs["name"] == "test-app-ingress"
+        mock_networking_api.delete_namespaced_ingress.assert_called_once_with(
+            name="test-app-ingress", namespace="test-ns"
+        )
 
-    def test_delete_uses_initialized_networking_api(self, ingress, mock_networking_api):
-        ingress.delete()
-        mock_networking_api.delete_namespaced_ingress.assert_called_once()
-
-    def test_delete_404_does_not_raise(self, ingress, mock_networking_api):
+    def test_delete_404_is_ignored_and_logged(
+        self, ingress, mock_networking_api, caplog
+    ):
         mock_networking_api.delete_namespaced_ingress.side_effect = make_api_exception(
             404
         )
-        ingress.delete()  # should not raise
+        with caplog.at_level(logging.WARNING):
+            ingress.delete()
+        assert "test-app" in caplog.text
+        assert "not found" in caplog.text.lower()
 
     @pytest.mark.parametrize("status_code", [400, 403, 500, 503])
     def test_delete_non_404_raises(self, ingress, mock_networking_api, status_code):
