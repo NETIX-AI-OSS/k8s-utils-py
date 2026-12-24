@@ -27,7 +27,7 @@ No tenant or auth logic lives here. The worst failures are a request body the ku
 - Q-4 Integration tests under `tests/integration/` carry the `k8s` marker and clean up the namespace they create.
 
 ## Cross-repo contracts
-- data-service and stormbreaker_backend pin this repo as a git tag (`@v1.2`) and use `Deployment` (with `add_env_from`) and `ConfigMap` (`create`/`update` with `filename="config.json"`, `delete`) to run workers. Their worker label and name conventions follow INV-3.
+- Consuming services pin this repo as a git tag (`@v1.3`) and use `Deployment` (with `add_env_from`) and `ConfigMap` (`create`/`update` with `filename="config.json"`, `delete`) to run workers. Their worker label and name conventions follow INV-3.
 
 ## Verify
 Precondition: `uv sync --group dev`.

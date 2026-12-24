@@ -23,7 +23,7 @@ Deployment(app_name, namespace="default", sa_enabled=True, config_file=None)
 Methods:
 
 - `add_env_from(configmap_name)`: Appends ConfigMap reference to container env sources.
-- `create(image, command, image_pull_secrets=None, image_pull_policy=None, env_vars=None, volume_name=None, volume_mount_path=None, volume_configmap_name=None, volume_configmap_key=None, volume_configmap_path=None)`:
+- `create(image, command, image_pull_secrets=None, image_pull_policy=None, env_vars=None, replicas=1, volume_name=None, volume_mount_path=None, volume_configmap_name=None, volume_configmap_key=None, volume_configmap_path=None)`:
   Creates a namespaced deployment with label selector `app=<app_name>`.
 - `update(...)`: Replaces namespaced deployment with the same payload structure as `create`.
 - `delete()`: Deletes deployment with foreground propagation and 5-second grace period.
@@ -114,5 +114,5 @@ Methods:
 Behavior notes:
 
 - `delete()` catches `ApiException` 404 and logs warning instead of raising.
-- `get_pods()` logs on `ApiException`; on error it returns `None` implicitly.
+- `get_pods()` logs on `ApiException`; on error it returns `None`.
 - Constructor follows `BaseConfig` auth selection and respects `config_file`.

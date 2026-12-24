@@ -94,7 +94,7 @@ uv run pytest
 
 # Lint
 uv run ruff check .
-uv run black --check .
+uv run ruff format --check .
 
 # Integration tests against current kubeconfig context
 uv run pytest --k8s
