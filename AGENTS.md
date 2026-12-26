@@ -4,10 +4,9 @@ Guidance for coding agents and people working in this repository.
 
 ## What this is
 
-Small Python library (`k8s_utils`) of wrappers over the official `kubernetes` client: `ConfigMap`,
-`Deployment`, `Service`, `Ingress` and `Pod`. Backend services pin a git tag and use it to run
-worker pods. A bad request body stops workers from deploying; a changed name or label strands the
-ones already running.
+Small Python library (`k8s_utils`) of wrappers over the official `kubernetes` client. Backend
+services pin a git tag and use it to run worker pods. A bad request body stops workers from
+deploying; a changed name or label strands the ones already running.
 
 ## Before you change anything
 
@@ -45,4 +44,3 @@ Class behaviour is described in `docs/api-behavior.md`.
   running worker.
 - Release tags have two parts (`v1.3`) and package versions three (`1.3.0`). The version is in
   `pyproject.toml`, `k8s_utils/__init__.py` and `tests/test_repo_policies.py`.
-- CI sets up Python 3.12, but the package requires 3.14 or newer (`requires-python`).
