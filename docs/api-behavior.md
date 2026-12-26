@@ -116,3 +116,18 @@ Behavior notes:
 - `delete()` catches `ApiException` 404 and logs warning instead of raising.
 - `get_pods()` logs on `ApiException`; on error it returns `None`.
 - Constructor follows `BaseConfig` auth selection and respects `config_file`.
+
+## Operational notes
+
+- `Deployment.update()` replaces the whole object, so the API server rejects it when an
+  immutable field, such as the label selector, differs from the running Deployment.
+- Cleanup order matters when finalizers or dependent resources are involved.
+
+## Minimal RBAC and least-privilege checklist
+
+- Scope access to required namespaces only.
+- Grant only required verbs (`get`, `list`, `create`, `patch`, `update`, `delete`)
+  per resource type.
+- Separate service accounts by automation purpose when feasible.
+- Avoid broad cluster-wide roles for namespace-scoped jobs.
+- Validate that delete/update verbs are explicitly intentional.

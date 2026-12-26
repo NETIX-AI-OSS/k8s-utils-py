@@ -106,9 +106,6 @@ namespace on completion. The `--k8s` flag only runs tests marked with `k8s`.
 
 ## Documentation
 
-- [Use Cases](docs/use-cases.md)
-- [Architecture and Patterns](docs/architecture-and-patterns.md)
-- [Auth and Runtime Context](docs/auth-and-runtime-context.md)
 - [API Behavior](docs/api-behavior.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security Policy](SECURITY.md)
