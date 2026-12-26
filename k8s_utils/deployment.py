@@ -18,7 +18,6 @@ class Deployment(BaseConfig):
         super().__init__(sa_enabled, config_file)
 
     def __create_env__(self, env_vars):
-        logger.debug(type(env_vars))
         env_list = []
         for key, value in env_vars.items():
             env_list.append(client.V1EnvVar(name=key, value=value))
@@ -57,7 +56,6 @@ class Deployment(BaseConfig):
             env=self.__create_env__(env_vars if env_vars is not None else {}),
             env_from=self.__env_from_arr__,
             volume_mounts=volume_mounts,
-            # ports=[client.V1ContainerPort(container_port=port)]
         )
 
         return client.V1Deployment(
