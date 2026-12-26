@@ -170,10 +170,25 @@ def test_deployment_delete_sends_foreground_options(wire):
 
 
 @pytest.mark.parametrize("status", [404, 409, 500])
-def test_api_errors_keep_their_status_for_callers_fallbacks(monkeypatch, status):
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda: _real_api(Deployment, "w", "ns").create("img", ["run"]),
+        lambda: _real_api(Deployment, "w", "ns").update("img", ["run"]),
+        lambda: _real_api(ConfigMap, "cm", "ns").create("config.json", "{}"),
+        lambda: _real_api(ConfigMap, "cm", "ns").update("config.json", "{}"),
+    ],
+    ids=[
+        "deployment-create",
+        "deployment-update",
+        "configmap-create",
+        "configmap-update",
+    ],
+)
+def test_api_errors_keep_their_status_for_callers_fallbacks(monkeypatch, call, status):
     _stub_http(monkeypatch, status)
     with pytest.raises(ApiException) as exc_info:
-        _real_api(Deployment, "w", "ns").create("img", ["run"])
+        call()
     assert exc_info.value.status == status
 
 

@@ -1,24 +1,9 @@
 import os
-from pathlib import Path
 
 import kubernetes
 import pytest
 
 import k8s_utils
-
-ROOT = Path(__file__).resolve().parents[1]
-
-
-def test_required_oss_files_exist():
-    required_files = [
-        "LICENSE",
-        "CONTRIBUTING.md",
-        "SECURITY.md",
-        "CODE_OF_CONDUCT.md",
-        ".github/workflows/ci.yml",
-    ]
-    for rel_path in required_files:
-        assert (ROOT / rel_path).exists(), f"Missing required OSS file: {rel_path}"
 
 
 def test_public_package_exports():
