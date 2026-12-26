@@ -12,7 +12,6 @@ def k8s_api():
     return {
         "core": client.CoreV1Api(),
         "apps": client.AppsV1Api(),
-        "networking": client.NetworkingV1Api(),
     }
 
 

@@ -7,7 +7,7 @@ import k8s_utils
 
 
 def test_public_package_exports():
-    expected = ["ConfigMap", "Deployment", "Ingress", "Pod", "Service"]
+    expected = ["ConfigMap", "Deployment"]
     assert k8s_utils.__all__ == expected
     for symbol in expected:
         assert getattr(k8s_utils, symbol).__name__ == symbol

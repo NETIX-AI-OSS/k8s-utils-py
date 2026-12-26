@@ -8,8 +8,6 @@ Thanks for contributing to `k8s-utils-py`.
   Affero General Public License v3.0.
 - Keep changes focused. Small, reviewable pull requests are preferred.
 - Update tests and docs when public behavior changes.
-- Do not remove or weaken the documented ingress conventions unless the change
-  explicitly re-scopes the package.
 
 ## Local setup
 

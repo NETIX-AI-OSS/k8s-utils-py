@@ -10,6 +10,14 @@ This project uses two-component release tags (`v1.0`) and three-component packag
 
 ## Unreleased
 
+This removes public names, so the next release must be 2.0.0.
+
+### Removed
+
+- `Service`, `Ingress` and `Pod`, with their modules `k8s_utils.service`, `k8s_utils.ingress`
+  and `k8s_utils.pod`. The package now covers `Deployment` and `ConfigMap` only. Call the
+  official `kubernetes` client for other resources, or stay on tag `v1.3`.
+
 ## 1.3.0: 2026-12-10 (tag `v1.3`)
 
 Maintenance release. The library code and its runtime dependency range are unchanged from 1.2.0.
