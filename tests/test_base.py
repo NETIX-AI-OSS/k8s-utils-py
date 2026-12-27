@@ -3,7 +3,7 @@ from unittest.mock import MagicMock
 import pytest
 from kubernetes.config import ConfigException
 
-from k8s_utils import ConfigMap, Deployment, Ingress, Pod, Service
+from k8s_utils import ConfigMap, Deployment
 from k8s_utils.base import BaseConfig
 
 
@@ -67,9 +67,6 @@ def test_config_load_error_propagates_without_creating_clients(
     [
         (ConfigMap, ("cm", "ns")),
         (Deployment, ("app", "ns")),
-        (Ingress, ("app", "ns", "example.com")),
-        (Pod, ("pod", "ns")),
-        (Service, ("svc", "ns")),
     ],
 )
 def test_all_resources_forward_config_options(monkeypatch, cls, args):
@@ -82,7 +79,7 @@ def test_all_resources_forward_config_options(monkeypatch, cls, args):
     mocks["kubeconfig"].assert_called_once_with(config_file="/tmp/custom-kubeconfig")
 
 
-@pytest.mark.parametrize("cls", [ConfigMap, Deployment, Pod])
+@pytest.mark.parametrize("cls", [ConfigMap, Deployment])
 def test_default_namespace_is_default(monkeypatch, cls):
     _patch_base_deps(monkeypatch)
     assert cls("res", sa_enabled=False).namespace == "default"

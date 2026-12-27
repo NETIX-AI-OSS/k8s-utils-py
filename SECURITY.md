@@ -23,6 +23,5 @@ When reporting, include:
 ## Scope notes
 
 This project wraps Kubernetes APIs. Secure deployment still depends on cluster
-configuration, RBAC, secret handling, ingress controller policy, cert-manager
-configuration, and the calling environment. Consumers should review those layers
-separately from this library.
+configuration, RBAC, secret handling, and the calling environment. Consumers
+should review those layers separately from this library.

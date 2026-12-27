@@ -8,21 +8,14 @@ is intentionally biased toward:
 
 - namespace-scoped app rollout helpers
 - `uv`-first local development
-- nginx/cert-manager ingress conventions
 - simple CRUD-style methods over raw Kubernetes objects
 
 ## Project scope
 
-This is not a generic Kubernetes abstraction layer. In particular, `Ingress`
-keeps cluster-specific defaults on purpose:
-
-- nginx ingress annotations are applied automatically
-- TLS uses `cert-manager.io/cluster-issuer=letsencrypt-prod`
-- public hosts follow `<username>.cdr.<domain_name>`
-- TLS secrets follow `<username>-code-tls`
-
-If those conventions do not match your environment, treat `Ingress` as a
-reference implementation rather than a general-purpose helper.
+This is not a generic Kubernetes abstraction layer. It covers `Deployment` and
+`ConfigMap` only: enough to run a workload and give it its configuration. For
+any other resource, such as a Service, an Ingress or a Pod, call the official
+`kubernetes` client directly.
 
 ## License
 
@@ -71,17 +64,14 @@ call `create()` or `update()` with no inline args:
 - `sa_enabled=True` loads in-cluster service-account credentials
 - `sa_enabled=False` loads kubeconfig, optionally from `config_file`
 
-All resource wrappers follow the same auth selection logic, including `Pod`.
+Both resource wrappers follow the same auth selection logic.
 
 ## Resource coverage
 
 | Resource | Class | Create | Update | Delete | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Deployment | `Deployment` | Yes | Yes | Yes | Supports `env_vars`, `env_from`, and optional ConfigMap volume mount. |
-| Service | `Service` | Yes | No | Yes | Exposes service port `80` and maps to the provided `target_port`. |
-| Ingress | `Ingress` | Yes | No | Yes | Intentionally opinionated around nginx, cert-manager, and `cdr` host naming. |
 | ConfigMap | `ConfigMap` | Yes | Yes (`patch`) | Yes | Inline `create(filename, content)` remains the default; `create()` / `update()` without args serialize local `data`. |
-| Pod | `Pod` | No | No | Yes | Supports `get_pods()` and delete operations only. |
 
 ## Development
 
@@ -106,9 +96,6 @@ namespace on completion. The `--k8s` flag only runs tests marked with `k8s`.
 
 ## Documentation
 
-- [Use Cases](docs/use-cases.md)
-- [Architecture and Patterns](docs/architecture-and-patterns.md)
-- [Auth and Runtime Context](docs/auth-and-runtime-context.md)
 - [API Behavior](docs/api-behavior.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security Policy](SECURITY.md)

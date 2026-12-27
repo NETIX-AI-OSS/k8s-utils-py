@@ -107,15 +107,6 @@ class TestConfigMapWriteOps:
             getattr(configmap, method_name)(**kwargs)
         api_fn.assert_not_called()
 
-    def test_propagates_api_exception(
-        self, configmap, mock_core_api, method_name, api_method_name, passes_name
-    ):
-        api_fn = getattr(mock_core_api, api_method_name)
-        api_fn.side_effect = make_api_exception(409)
-        with pytest.raises(ApiException) as exc_info:
-            getattr(configmap, method_name)(filename="app.conf", content="data=1")
-        assert exc_info.value.status == 409
-
 
 class TestConfigMapDelete:
     def test_delete_calls_api_with_name_and_namespace(self, configmap, mock_core_api):

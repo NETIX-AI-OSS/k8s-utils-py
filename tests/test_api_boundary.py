@@ -5,18 +5,16 @@ import pytest
 import urllib3
 from kubernetes.client import ApiException
 
-from k8s_utils import ConfigMap, Deployment, Ingress, Pod, Service
+from k8s_utils import ConfigMap, Deployment
 
 
-def _stub_http(monkeypatch, status=200, get_reply=None):
+def _stub_http(monkeypatch, status=200):
     sent = []
 
     def fake_request(_pool, method, url, *_args, **kwargs):
         body = json.loads(kwargs["body"]) if kwargs.get("body") else None
         sent.append((method, urllib3.util.parse_url(url).path, body))
         reply = body if method in ("POST", "PUT", "PATCH") else {}
-        if method == "GET":
-            reply = get_reply if get_reply is not None else {"items": []}
         if status >= 400:
             reply = {"kind": "Status", "code": status}
         return urllib3.HTTPResponse(
@@ -41,7 +39,6 @@ def _real_api(cls, *args):
 
 CORE = "/api/v1/namespaces/ns"
 APPS = "/apis/apps/v1/namespaces/ns"
-NETWORKING = "/apis/networking.k8s.io/v1/namespaces/ns"
 
 
 @pytest.mark.parametrize(
@@ -93,42 +90,6 @@ NETWORKING = "/apis/networking.k8s.io/v1/namespaces/ns"
             f"{APPS}/deployments/w",
             None,
         ),
-        (
-            lambda: _real_api(Service, "svc", "ns").create(8080),
-            "POST",
-            f"{CORE}/services",
-            "Service",
-        ),
-        (
-            lambda: _real_api(Service, "svc", "ns").delete(),
-            "DELETE",
-            f"{CORE}/services/svc",
-            None,
-        ),
-        (
-            lambda: _real_api(Ingress, "ing", "ns", "ex.com").create(80, "svc", "u"),
-            "POST",
-            f"{NETWORKING}/ingresses",
-            "Ingress",
-        ),
-        (
-            lambda: _real_api(Ingress, "ing", "ns", "ex.com").delete(),
-            "DELETE",
-            f"{NETWORKING}/ingresses/ing-ingress",
-            None,
-        ),
-        (
-            lambda: _real_api(Pod, "p", "ns").delete(),
-            "DELETE",
-            f"{CORE}/pods/p",
-            None,
-        ),
-        (
-            lambda: _real_api(Pod, "p", "ns").get_pods(),
-            "GET",
-            f"{CORE}/pods",
-            None,
-        ),
     ],
     ids=[
         "configmap-create",
@@ -137,12 +98,6 @@ NETWORKING = "/apis/networking.k8s.io/v1/namespaces/ns"
         "deployment-create",
         "deployment-update",
         "deployment-delete",
-        "service-create",
-        "service-delete",
-        "ingress-create",
-        "ingress-delete",
-        "pod-delete",
-        "pod-get-pods",
     ],
 )
 def test_helper_passes_the_real_client_request_validation(
@@ -170,10 +125,25 @@ def test_deployment_delete_sends_foreground_options(wire):
 
 
 @pytest.mark.parametrize("status", [404, 409, 500])
-def test_api_errors_keep_their_status_for_callers_fallbacks(monkeypatch, status):
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda: _real_api(Deployment, "w", "ns").create("img", ["run"]),
+        lambda: _real_api(Deployment, "w", "ns").update("img", ["run"]),
+        lambda: _real_api(ConfigMap, "cm", "ns").create("config.json", "{}"),
+        lambda: _real_api(ConfigMap, "cm", "ns").update("config.json", "{}"),
+    ],
+    ids=[
+        "deployment-create",
+        "deployment-update",
+        "configmap-create",
+        "configmap-update",
+    ],
+)
+def test_api_errors_keep_their_status_for_callers_fallbacks(monkeypatch, call, status):
     _stub_http(monkeypatch, status)
     with pytest.raises(ApiException) as exc_info:
-        _real_api(Deployment, "w", "ns").create("img", ["run"])
+        call()
     assert exc_info.value.status == status
 
 
@@ -182,21 +152,9 @@ def test_api_errors_keep_their_status_for_callers_fallbacks(monkeypatch, status)
     [
         (ConfigMap, ("cm", "ns")),
         (Deployment, ("w", "ns")),
-        (Service, ("svc", "ns")),
-        (Ingress, ("ing", "ns", "ex.com")),
-        (Pod, ("p", "ns")),
     ],
-    ids=["configmap", "deployment", "service", "ingress", "pod"],
+    ids=["configmap", "deployment"],
 )
 def test_deleting_a_missing_resource_is_a_no_op(monkeypatch, cls, args):
     _stub_http(monkeypatch, 404)
     _real_api(cls, *args).delete()
-
-
-def test_pod_get_pods_deserializes_items_and_handles_http_errors(monkeypatch):
-    _stub_http(monkeypatch, get_reply={"items": [{"metadata": {"name": "web-1"}}]})
-    pods = _real_api(Pod, "p", "ns").get_pods()
-    assert [p.metadata.name for p in pods] == ["web-1"]
-
-    _stub_http(monkeypatch, 500)
-    assert _real_api(Pod, "p", "ns").get_pods() is None

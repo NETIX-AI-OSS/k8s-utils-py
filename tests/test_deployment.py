@@ -180,21 +180,6 @@ class TestDeploymentManifests:
 
 
 class TestDeploymentApiCalls:
-    @pytest.mark.parametrize(
-        ("method_name", "api_method_name", "status"),
-        [
-            ("create", "create_namespaced_deployment", 409),
-            ("update", "replace_namespaced_deployment", 500),
-        ],
-    )
-    def test_write_ops_propagate_api_exception(
-        self, deployment, mock_apps_api, method_name, api_method_name, status
-    ):
-        getattr(mock_apps_api, api_method_name).side_effect = make_api_exception(status)
-        with pytest.raises(ApiException) as exc_info:
-            getattr(deployment, method_name)(image="nginx", command=["/bin/sh"])
-        assert exc_info.value.status == status
-
     def test_delete_sends_foreground_propagation_and_grace_period(
         self, deployment, mock_apps_api
     ):

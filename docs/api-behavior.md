@@ -7,10 +7,7 @@ This page documents the current public class behavior in `k8s_utils`.
 | Resource | Class | Create | Read/List | Update | Delete | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | Deployment | `Deployment` | Yes | No | Yes | Yes | Update uses replace API call. |
-| Service | `Service` | Yes | No | No | Yes | Service port fixed to `80`; method arg maps to `target_port`. |
-| Ingress | `Ingress` | Yes | No | No | Yes | Name is `<app_name>-ingress` with opinionated nginx/cert-manager defaults. |
 | ConfigMap | `ConfigMap` | Yes | No | Yes | Yes | Inline filename/content remains the default; no-arg calls serialize local `data`. |
-| Pod | `Pod` | No | Yes (`get_pods`) | No | Yes | `get_pods` lists namespace pods. |
 
 ## Deployment
 
@@ -34,45 +31,6 @@ Behavior notes:
 - Volume mount is configured only when all `volume_*` fields are provided.
 - `image_pull_policy` defaults to empty string when omitted.
 - `image_pull_secrets` is omitted entirely when not provided.
-
-## Service
-
-Constructor:
-
-```python
-Service(app_name, namespace, sa_enabled=True, config_file=None)
-```
-
-Methods:
-
-- `create(port)`: Creates a ClusterIP-style service selecting `app=<app_name>`,
-  exposing `port=80`, and forwarding to `target_port=<port>`.
-- `delete()`: Deletes namespaced service.
-
-Behavior notes:
-
-- `delete()` catches `ApiException` 404 and logs warning instead of raising.
-
-## Ingress
-
-Constructor:
-
-```python
-Ingress(app_name, namespace, domain_name, sa_enabled=True, config_file=None)
-```
-
-Methods:
-
-- `create(port, service_name, username)`: Creates
-  `<app_name>-ingress` in namespace with predefined nginx/cert-manager annotations.
-- `delete()`: Deletes `<app_name>-ingress`.
-
-Behavior notes:
-
-- Host and TLS secret are generated as:
-  `host=<username>.cdr.<domain_name>`, `secret=<username>-code-tls`.
-- `delete()` catches `ApiException` 404 and logs warning instead of raising.
-- nginx and cert-manager defaults are part of the intended public behavior.
 
 ## ConfigMap
 
@@ -98,21 +56,17 @@ Behavior notes:
   contents of `self.data`.
 - `delete()` catches `ApiException` 404 and logs warning instead of raising.
 
-## Pod
+## Operational notes
 
-Constructor:
+- `Deployment.update()` replaces the whole object, so the API server rejects it when an
+  immutable field, such as the label selector, differs from the running Deployment.
+- Cleanup order matters when finalizers or dependent resources are involved.
 
-```python
-Pod(name, namespace="default", sa_enabled=True, config_file=None)
-```
+## Minimal RBAC and least-privilege checklist
 
-Methods:
-
-- `get_pods()`: Lists pods in namespace and returns `pods.items`.
-- `delete()`: Deletes pod by name in namespace.
-
-Behavior notes:
-
-- `delete()` catches `ApiException` 404 and logs warning instead of raising.
-- `get_pods()` logs on `ApiException`; on error it returns `None`.
-- Constructor follows `BaseConfig` auth selection and respects `config_file`.
+- Scope access to required namespaces only.
+- Grant only the verbs each class uses: `create`, `update` and `delete` on
+  Deployments; `create`, `patch` and `delete` on ConfigMaps.
+- Separate service accounts by automation purpose when feasible.
+- Avoid broad cluster-wide roles for namespace-scoped jobs.
+- Validate that delete/update verbs are explicitly intentional.
