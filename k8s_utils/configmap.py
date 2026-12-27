@@ -44,19 +44,21 @@ class ConfigMap(BaseConfig):
         body = self._build_body(
             self._build_body_data(filename=filename, content=content)
         )
-        logger.info("Created configmap.")
-        return self.api.create_namespaced_config_map(
+        response = self.api.create_namespaced_config_map(
             namespace=self.namespace, body=body
         )
+        logger.info("Created configmap %s in namespace %s.", self.name, self.namespace)
+        return response
 
     def update(self, filename=None, content=None):
         body = self._build_body(
             self._build_body_data(filename=filename, content=content)
         )
-        logger.info("Updated configmap.")
-        return self.api.patch_namespaced_config_map(
+        response = self.api.patch_namespaced_config_map(
             name=self.name, namespace=self.namespace, body=body
         )
+        logger.info("Updated configmap %s in namespace %s.", self.name, self.namespace)
+        return response
 
     def delete(self):
         try:
