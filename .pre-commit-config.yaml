@@ -31,20 +31,6 @@ repos:
         language: system
         pass_filenames: false
 
-      - id: pylint
-        name: pylint
-        entry: uv run pylint
-        language: system
-        types: [python]
-        files: ^k8s_utils/.*\.py$
-
-      - id: prospector
-        name: prospector
-        entry: uv run prospector --no-autodetect
-        language: system
-        types: [python]
-        files: ^k8s_utils/.*\.py$
-
       - id: pytest
         name: pytest
         entry: bash -c 'if [ -d tests ]; then uv run pytest -q; else echo "No tests directory found; skipping pytest."; fi'

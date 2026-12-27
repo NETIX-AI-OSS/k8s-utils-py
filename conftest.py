@@ -10,13 +10,6 @@ def pytest_addoption(parser):
     )
 
 
-def pytest_configure(config):
-    config.addinivalue_line(
-        "markers",
-        "k8s: mark test as a Kubernetes integration test (requires --k8s flag)",
-    )
-
-
 def pytest_collection_modifyitems(config, items):
     if config.getoption("--k8s"):
         selected = [item for item in items if "k8s" in item.keywords]
