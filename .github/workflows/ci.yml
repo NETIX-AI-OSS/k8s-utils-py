@@ -13,7 +13,7 @@ jobs:
     # Fork pull requests never reach the self-hosted runners (CI-01).
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     name: test (kubernetes ${{ matrix.kubernetes }})
-    runs-on: build-only
+    runs-on: build-light
     strategy:
       fail-fast: false
       matrix:
