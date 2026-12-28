@@ -40,6 +40,9 @@ jobs:
       - name: Run Ruff Format
         run: uv run ruff format --check .
 
+      - name: Run mypy
+        run: uv run mypy
+
       - name: Install kubernetes ${{ matrix.kubernetes }}
         run: uv pip install "kubernetes~=${{ matrix.kubernetes }}.0"
 

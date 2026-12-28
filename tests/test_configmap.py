@@ -111,9 +111,7 @@ class TestConfigMapWriteOps:
 class TestConfigMapDelete:
     def test_delete_calls_api_with_name_and_namespace(self, configmap, mock_core_api):
         configmap.delete()
-        mock_core_api.delete_namespaced_config_map.assert_called_once_with(
-            name="test-cm", namespace="test-ns"
-        )
+        mock_core_api.delete_namespaced_config_map.assert_called_once_with(name="test-cm", namespace="test-ns")
 
     def test_delete_404_is_ignored_and_logged(self, configmap, mock_core_api, caplog):
         mock_core_api.delete_namespaced_config_map.side_effect = make_api_exception(404)
@@ -124,9 +122,7 @@ class TestConfigMapDelete:
 
     @pytest.mark.parametrize("status_code", [400, 403, 500, 503])
     def test_delete_non_404_raises(self, configmap, mock_core_api, status_code):
-        mock_core_api.delete_namespaced_config_map.side_effect = make_api_exception(
-            status_code
-        )
+        mock_core_api.delete_namespaced_config_map.side_effect = make_api_exception(status_code)
         with pytest.raises(ApiException) as exc_info:
             configmap.delete()
         assert exc_info.value.status == status_code

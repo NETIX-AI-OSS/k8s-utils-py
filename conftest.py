@@ -17,9 +17,7 @@ def pytest_collection_modifyitems(config, items):
         config.hook.pytest_deselected(items=deselected)
         items[:] = selected
         return
-    skip_k8s = pytest.mark.skip(
-        reason="Need --k8s flag to run Kubernetes integration tests"
-    )
+    skip_k8s = pytest.mark.skip(reason="Need --k8s flag to run Kubernetes integration tests")
     for item in items:
         if "k8s" in item.keywords:
             item.add_marker(skip_k8s)

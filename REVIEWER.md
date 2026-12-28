@@ -23,7 +23,7 @@ No tenant or auth logic lives here. The worst failures are a request body the ku
 ## Quality checks
 - Q-1 A change to body construction is tested through the real API classes in `tests/test_api_boundary.py`, not only with `MagicMock` API objects; that gap is how both kubernetes 37 breaks shipped.
 - Q-2 New optional parameters default to `None` and leave the serialized manifest unchanged when omitted.
-- Q-3 `ruff check` and `ruff format --check` pass (line length 88); comments are one line.
+- Q-3 `ruff check`, `ruff format --check` (line length 120) and `mypy` pass; comments are one line.
 - Q-4 Integration tests under `tests/integration/` carry the `k8s` marker and clean up the namespace they create.
 
 ## Cross-repo contracts

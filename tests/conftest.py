@@ -45,9 +45,7 @@ def deployment(mock_apps_api, mock_core_api):
 
 @pytest.fixture
 def configmap(mock_core_api):
-    return make_resource(
-        ConfigMap, name="test-cm", namespace="test-ns", core_api=mock_core_api
-    )
+    return make_resource(ConfigMap, name="test-cm", namespace="test-ns", core_api=mock_core_api)
 
 
 def make_api_exception(status: int) -> ApiException:

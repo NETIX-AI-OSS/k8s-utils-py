@@ -38,11 +38,11 @@ markers = [
 ]
 
 [tool.ruff]
-line-length = 88
+line-length = 120
 target-version = "py314"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "W"]
+select = ["E", "W", "F", "I", "B", "SIM", "C4", "UP", "RUF100"]
 
 [tool.mypy]
 python_version = "3.14"
