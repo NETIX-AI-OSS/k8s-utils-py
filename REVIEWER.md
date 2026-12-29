@@ -38,4 +38,4 @@ Precondition: `uv sync --group dev`.
 
 ## Do not flag
 - The dunder-style private methods (`__create_body__`, `__env_from_arr__`) and `image_pull_policy=""` when none is given: existing behaviour the serialized-manifest tests pin.
-- Root `__init__.py`, `example.py`, the reconstructed-history note in `CHANGELOG.md`, `uv.lock`.
+- The reconstructed-history note in `CHANGELOG.md`, `uv.lock`.
