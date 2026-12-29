@@ -9,7 +9,9 @@ logger = logging.getLogger(__name__)
 
 
 class Deployment(BaseConfig):
-    def __init__(self, app_name, namespace="default", sa_enabled=True, config_file=None):
+    def __init__(
+        self, app_name, namespace="default", sa_enabled=True, config_file=None
+    ):
         self.app_name = app_name
         self.namespace = namespace
         self.__env_from_arr__ = []
@@ -47,7 +49,9 @@ class Deployment(BaseConfig):
         container = client.V1Container(
             name=self.app_name,
             image=image,
-            image_pull_policy=(image_pull_policy if image_pull_policy is not None else ""),
+            image_pull_policy=(
+                image_pull_policy if image_pull_policy is not None else ""
+            ),
             command=command,
             env=self.__create_env__(env_vars if env_vars is not None else {}),
             env_from=self.__env_from_arr__,
@@ -69,7 +73,9 @@ class Deployment(BaseConfig):
                     spec=client.V1PodSpec(
                         containers=[container],
                         image_pull_secrets=(
-                            [client.V1LocalObjectReference(name=image_pull_secrets)] if image_pull_secrets else None
+                            [client.V1LocalObjectReference(name=image_pull_secrets)]
+                            if image_pull_secrets
+                            else None
                         ),
                         volumes=volumes,
                     ),
@@ -94,13 +100,19 @@ class Deployment(BaseConfig):
             and volume_configmap_path
         ):
             return None, None
-        volume_mounts = [client.V1VolumeMount(mount_path=volume_mount_path, name=volume_name)]
+        volume_mounts = [
+            client.V1VolumeMount(mount_path=volume_mount_path, name=volume_name)
+        ]
         volumes = [
             client.V1Volume(
                 name=volume_name,
                 config_map=client.V1ConfigMapVolumeSource(
                     name=volume_configmap_name,
-                    items=[client.V1KeyToPath(key=volume_configmap_key, path=volume_configmap_path)],
+                    items=[
+                        client.V1KeyToPath(
+                            key=volume_configmap_key, path=volume_configmap_path
+                        )
+                    ],
                 ),
             )
         ]
@@ -108,7 +120,9 @@ class Deployment(BaseConfig):
 
     def add_env_from(self, configmap_name):
         self.__env_from_arr__.append(
-            client.V1EnvFromSource(config_map_ref=client.V1ConfigMapEnvSource(name=configmap_name))
+            client.V1EnvFromSource(
+                config_map_ref=client.V1ConfigMapEnvSource(name=configmap_name)
+            )
         )
 
     def create(
@@ -169,7 +183,9 @@ class Deployment(BaseConfig):
             volume_configmap_key,
             volume_configmap_path,
         )
-        self.apps_api.replace_namespaced_deployment(name=self.app_name, namespace=self.namespace, body=body)
+        self.apps_api.replace_namespaced_deployment(
+            name=self.app_name, namespace=self.namespace, body=body
+        )
         logger.info("Deployment Updation Done for %s", self.app_name)
 
     def delete(self):
@@ -177,7 +193,9 @@ class Deployment(BaseConfig):
             self.apps_api.delete_namespaced_deployment(
                 name=self.app_name,
                 namespace=self.namespace,
-                body=client.V1DeleteOptions(propagation_policy="Foreground", grace_period_seconds=5),
+                body=client.V1DeleteOptions(
+                    propagation_policy="Foreground", grace_period_seconds=5
+                ),
             )
             logger.info("Deployment Deletion Done for %s", self.app_name)
         except ApiException as exc:

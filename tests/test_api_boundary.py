@@ -100,7 +100,9 @@ APPS = "/apis/apps/v1/namespaces/ns"
         "deployment-delete",
     ],
 )
-def test_helper_passes_the_real_client_request_validation(wire, call, method, path, kind):
+def test_helper_passes_the_real_client_request_validation(
+    wire, call, method, path, kind
+):
     call()
     sent_method, sent_path, body = wire[-1]
     assert (sent_method, sent_path) == (method, path)

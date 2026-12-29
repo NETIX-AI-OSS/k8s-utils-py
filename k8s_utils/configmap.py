@@ -41,21 +41,33 @@ class ConfigMap(BaseConfig):
         del self.data[name]
 
     def create(self, filename=None, content=None):
-        body = self._build_body(self._build_body_data(filename=filename, content=content))
-        response = self.api.create_namespaced_config_map(namespace=self.namespace, body=body)
+        body = self._build_body(
+            self._build_body_data(filename=filename, content=content)
+        )
+        response = self.api.create_namespaced_config_map(
+            namespace=self.namespace, body=body
+        )
         logger.info("Created configmap %s in namespace %s.", self.name, self.namespace)
         return response
 
     def update(self, filename=None, content=None):
-        body = self._build_body(self._build_body_data(filename=filename, content=content))
-        response = self.api.patch_namespaced_config_map(name=self.name, namespace=self.namespace, body=body)
+        body = self._build_body(
+            self._build_body_data(filename=filename, content=content)
+        )
+        response = self.api.patch_namespaced_config_map(
+            name=self.name, namespace=self.namespace, body=body
+        )
         logger.info("Updated configmap %s in namespace %s.", self.name, self.namespace)
         return response
 
     def delete(self):
         try:
-            self.api.delete_namespaced_config_map(name=self.name, namespace=self.namespace)
-            logger.info("Deleted configmap %s in namespace %s.", self.name, self.namespace)
+            self.api.delete_namespaced_config_map(
+                name=self.name, namespace=self.namespace
+            )
+            logger.info(
+                "Deleted configmap %s in namespace %s.", self.name, self.namespace
+            )
         except ApiException as exc:
             if exc.status == 404:
                 logger.warning(

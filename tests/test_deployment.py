@@ -73,7 +73,9 @@ class TestDeploymentManifests:
                                 "image": "nginx:latest",
                                 "imagePullPolicy": "Always",
                                 "name": "test-app",
-                                "volumeMounts": [{"mountPath": "/etc/config", "name": "data-vol"}],
+                                "volumeMounts": [
+                                    {"mountPath": "/etc/config", "name": "data-vol"}
+                                ],
                             }
                         ],
                         "imagePullSecrets": [{"name": "regcred"}],
@@ -123,7 +125,9 @@ class TestDeploymentManifests:
             },
         }
 
-    def test_zero_replicas_empty_secret_and_none_command(self, deployment, mock_apps_api):
+    def test_zero_replicas_empty_secret_and_none_command(
+        self, deployment, mock_apps_api
+    ):
         deployment.create(
             image="nginx",
             command=None,
@@ -166,7 +170,9 @@ class TestDeploymentManifests:
             env_vars=None,
         )
         body.spec.template.metadata.annotations = {"rev": "2"}
-        body.spec.template.spec.containers[0].resources = V1ResourceRequirements(requests={"cpu": "50m"})
+        body.spec.template.spec.containers[0].resources = V1ResourceRequirements(
+            requests={"cpu": "50m"}
+        )
         wire = ApiClient().sanitize_for_serialization(body)
         assert wire["spec"]["template"]["metadata"]["annotations"] == {"rev": "2"}
         container = wire["spec"]["template"]["spec"]["containers"][0]
@@ -174,7 +180,9 @@ class TestDeploymentManifests:
 
 
 class TestDeploymentApiCalls:
-    def test_delete_sends_foreground_propagation_and_grace_period(self, deployment, mock_apps_api):
+    def test_delete_sends_foreground_propagation_and_grace_period(
+        self, deployment, mock_apps_api
+    ):
         deployment.delete()
         mock_apps_api.delete_namespaced_deployment.assert_called_once()
         call_kwargs = mock_apps_api.delete_namespaced_deployment.call_args.kwargs
@@ -194,7 +202,9 @@ class TestDeploymentApiCalls:
 
     @pytest.mark.parametrize("status_code", [400, 403, 409, 500, 503])
     def test_delete_non_404_raises(self, deployment, mock_apps_api, status_code):
-        mock_apps_api.delete_namespaced_deployment.side_effect = make_api_exception(status_code)
+        mock_apps_api.delete_namespaced_deployment.side_effect = make_api_exception(
+            status_code
+        )
         with pytest.raises(ApiException) as exc_info:
             deployment.delete()
         assert exc_info.value.status == status_code

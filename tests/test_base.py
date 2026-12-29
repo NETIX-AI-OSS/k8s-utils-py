@@ -15,7 +15,9 @@ def _patch_base_deps(monkeypatch):
         "core": MagicMock(),
         "networking": MagicMock(),
     }
-    monkeypatch.setattr("k8s_utils.base.config.load_incluster_config", mocks["incluster"])
+    monkeypatch.setattr(
+        "k8s_utils.base.config.load_incluster_config", mocks["incluster"]
+    )
     monkeypatch.setattr("k8s_utils.base.config.load_kube_config", mocks["kubeconfig"])
     monkeypatch.setattr("k8s_utils.base.client.AppsV1Api", mocks["apps"])
     monkeypatch.setattr("k8s_utils.base.client.CoreV1Api", mocks["core"])
@@ -48,7 +50,9 @@ def test_kubeconfig_mode_loads_kube_config_and_wires_clients(monkeypatch, config
     ("sa_enabled", "loader_key"),
     [(True, "incluster"), (False, "kubeconfig")],
 )
-def test_config_load_error_propagates_without_creating_clients(monkeypatch, sa_enabled, loader_key):
+def test_config_load_error_propagates_without_creating_clients(
+    monkeypatch, sa_enabled, loader_key
+):
     mocks = _patch_base_deps(monkeypatch)
     mocks[loader_key].side_effect = ConfigException("no config")
     with pytest.raises(ConfigException, match="no config"):

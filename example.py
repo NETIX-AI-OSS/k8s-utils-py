@@ -3,7 +3,9 @@ import json
 from k8s_utils import ConfigMap, Deployment
 
 data = {
-    "global_config": {"kafka": {"address": "dfads", "topic": "dfads", "client_id": "dfads"}},
+    "global_config": {
+        "kafka": {"address": "dfads", "topic": "dfads", "client_id": "dfads"}
+    },
     "devices_config": [
         {
             "device": {
