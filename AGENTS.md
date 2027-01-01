@@ -20,7 +20,7 @@ Class behaviour is described in `docs/api-behavior.md`.
 - `uv run pytest tests/test_api_boundary.py` checks the real client classes with only HTTP stubbed;
   `uv run pytest` runs all tests that need no cluster.
 - `uv run ruff check . && uv run ruff format --check .` lints and checks formatting.
-- `uv pip install "kubernetes~=36.0" && uv run --no-sync pytest` checks the other client major that
+- `uv run --with "kubernetes~=36.0" python -m pytest` checks the other client major that
   CI covers (the lock file has 37).
 
 ## Delivery workflow
