@@ -18,6 +18,10 @@ This removes public names, so the next release must be 2.0.0.
   and `k8s_utils.pod`. The package now covers `Deployment` and `ConfigMap` only. Call the
   official `kubernetes` client for other resources, or stay on tag `v1.3`.
 
+### Changed
+
+- The minimum supported Python is 3.15 (was 3.14). Stay on the previous tag to keep using 3.14.
+
 ## 1.3.0: 2026-12-10 (tag `v1.3`)
 
 Maintenance release. The library code and its runtime dependency range are unchanged from 1.2.0.

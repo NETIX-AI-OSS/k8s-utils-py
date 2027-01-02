@@ -36,7 +36,7 @@ cluster where that is acceptable.
 
 - Add or update tests for behavior changes.
 - Update `README.md` and docs in `docs/` when public usage changes.
-- Preserve Python 3.14 compatibility (`requires-python` in `pyproject.toml`).
+- Support Python 3.15 and newer (`requires-python` in `pyproject.toml`).
 - Keep public API changes explicit in the PR description.
 - Mention any Kubernetes assumptions introduced or changed.
 
